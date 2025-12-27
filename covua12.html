@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Game Cờ Vua Pro 2.1 - AI Enhanced</title>
+    <style>
+        /* Giữ nguyên phần CSS của bạn */
+        :root {
+            --bg-grad-1: #2c3e50;
+            --bg-grad-2: #3498db;
+            --board-border: #5d4037;
+            --sq-light: #eeeed2;
+            --sq-dark: #769656;
+            --highlight: #f1c40f;
+            --text-color: #fff;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: linear-gradient(135deg, var(--bg-grad-1), var(--bg-grad-2));
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px 0;
+            min-height: 100vh;
+            transition: all 0.6s ease;
+            overflow-x: hidden;
+        }
+
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        #particle-container {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: -1;
+        }
+        .particle { position: absolute; pointer-events: none; }
+        
+        @keyframes fallDown { to { transform: translateY(110vh) rotate(360deg); opacity: 0; } }
+        @keyframes floatUp { to { transform: translateY(-10vh) rotate(360deg); opacity: 0; } }
+        @keyframes matrixFall { to { top: 110%; opacity: 0.3; } }
+
+        .header-container { text-align: center; margin-bottom: 10px; z-index: 2; }
+        
+        .author-top {
+            font-size: 1.4em; font-weight: 800; display: block; margin-bottom: 5px;
+            background: linear-gradient(to right, #fff, #bbb);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 15px var(--highlight);
+            animation: pulseText 2s infinite;
+        }
+
+        h1 {
+            margin: 0; font-size: 3em; text-transform: uppercase; letter-spacing: 4px;
+            text-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            background: linear-gradient(to bottom, #fff, #e0e0e0);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+
+        @keyframes pulseText { 0%, 100% { opacity: 1; } 50% { opacity: 0.8; } }
+
+        .controls-panel {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(15px);
+            padding: 15px 30px;
+            border-radius: 25px;
+            margin: 20px 0;
+            display: flex; gap: 20px; align-items: center; flex-wrap: wrap; justify-content: center;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            z-index: 5;
+        }
+
+        .select-group { position: relative; display: flex; flex-direction: column; gap: 5px; }
+        .select-label { font-size: 0.8em; font-weight: bold; color: rgba(255,255,255,0.8); margin-left: 10px; text-transform: uppercase; letter-spacing: 1px; }
+
+        .custom-select-wrapper { position: relative; }
+        
+        select {
+            appearance: none; -webkit-appearance: none;
+            background-color: rgba(0, 0, 0, 0.2);
+            border: 2px solid rgba(255,255,255,0.1);
+            color: white; padding: 12px 45px 12px 20px;
+            border-radius: 15px; font-size: 1rem; font-weight: 600;
+            cursor: pointer; outline: none; transition: all 0.3s ease;
+            min-width: 250px; font-family: inherit;
+        }
+        
+        select:hover { background-color: rgba(0, 0, 0, 0.4); border-color: var(--highlight); box-shadow: 0 0 15px var(--highlight); }
+        select:focus { background-color: rgba(0, 0, 0, 0.5); border-color: var(--highlight); }
+        select option { background-color: #333; color: white; }
+        
+        .custom-select-wrapper::after {
+            content: '▼'; position: absolute; right: 20px; top: 50%;
+            transform: translateY(-50%); pointer-events: none;
+            color: var(--highlight); font-size: 0.8em; transition: 0.3s;
+        }
+
+        #status {
+            font-size: 1.5em; font-weight: bold; color: #fff;
+            margin-bottom: 20px; padding: 10px 30px;
+            background: rgba(0,0,0,0.4); border-radius: 50px;
+            border: 2px solid var(--highlight);
+            box-shadow: 0 0 10px var(--highlight);
+            text-transform: uppercase;
+        }
+
+        #board-container { position: relative; padding: 15px; background: rgba(255,255,255,0.05); border-radius: 20px; box-shadow: 0 20px 40px rgba(0,0,0,0.3); }
+        
+        #board {
+            display: grid; grid-template-columns: repeat(8, 65px); grid-template-rows: repeat(8, 65px);
+            border: 10px solid var(--board-border); border-radius: 4px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .square {
+            width: 65px; height: 65px; display: flex; justify-content: center; align-items: center;
+            font-size: 48px; cursor: pointer; user-select: none; position: relative;
+        }
+
+        .bg-light { background-color: var(--sq-light); }
+        .bg-dark { background-color: var(--sq-dark); }
+        .selected { background-color: var(--highlight) !important; box-shadow: inset 0 0 20px rgba(0,0,0,0.5); transform: scale(0.95); transition: 0.2s; border-radius: 4px;}
+        
+        .piece { transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275); z-index: 2; filter: drop-shadow(3px 3px 2px rgba(0,0,0,0.4)); }
+        .piece:hover { transform: scale(1.2) translateY(-5px); cursor: grab; }
+        
+        .piece-white { color: #fff; text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000; }
+        .piece-black { color: #000; text-shadow: -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff, 1px 1px 0 #fff; }
+
+        body.hacker-mode .piece-white { color: #fff; text-shadow: 0 0 5px #0f0, 0 0 10px #0f0; }
+        body.hacker-mode .piece-black { color: #000; text-shadow: 0 0 2px #0f0; }
+
+        #winner-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.85); display: none; flex-direction: column;
+            justify-content: center; align-items: center; z-index: 10; border-radius: 20px;
+            backdrop-filter: blur(10px); animation: fadeIn 0.5s;
+        }
+        
+        #thinking-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.3); display: none; z-index: 9;
+            justify-content: center; align-items: center; border-radius: 4px;
+            color: white; font-weight: bold; font-size: 1.5em; text-shadow: 0 0 10px black;
+        }
+
+        @keyframes fadeIn { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
+
+        button.btn-restart {
+            padding: 12px 30px; font-size: 1em; font-weight: bold; text-transform: uppercase;
+            background: linear-gradient(90deg, #ff416c, #ff4b2b);
+            color: white; border: none; border-radius: 50px; cursor: pointer;
+            box-shadow: 0 10px 20px rgba(255, 75, 43, 0.3); transition: all 0.3s;
+        }
+        button.btn-restart:hover { transform: translateY(-3px); box-shadow: 0 15px 30px rgba(255, 75, 43, 0.5); }
+
+        .footer { margin-top: 30px; font-size: 0.9em; opacity: 0.6; font-style: italic; }
+        .confetti { position: absolute; width: 10px; height: 10px; z-index: 20; animation: fallDown 3s linear forwards; }
+    </style>
+</head>
+<body>
+
+    <div id="particle-container"></div>
+
+    <div class="header-container">
+        <span class="author-top">By Chúa tể Loài Bò</span>
+        <h1>GAME CỜ VUA PRO 2.1</h1>
+    </div>
+
+    <div class="controls-panel">
+        <div class="select-group">
+            <span class="select-label">Chế độ chơi</span>
+            <div class="custom-select-wrapper">
+                <select id="gameModeSelect" onchange="changeGameMode()">
+                    <option value="pvc">Người vs Máy (AI Thông Minh)</option>
+                    <option value="pvp">Người vs Người</option>
+                </select>
+            </div>
+        </div>
+        <div class="select-group">
+            <span class="select-label">Kho Giao diện (Themes)</span>
+            <div class="custom-select-wrapper">
+                <select id="themeSelect" onchange="applyTheme()"></select>
+            </div>
+        </div>
+        <button class="btn-restart" onclick="resetGame()">Ván Mới</button>
+    </div>
+
+    <div id="status">Lượt đi: TRẮNG</div>
+
+    <div id="board-container">
+        <div id="board"></div>
+        <div id="thinking-overlay">🤖 AI đang tính nước đi tối ưu...</div>
+        <div id="winner-overlay">
+            <h2 style="color:var(--highlight); font-size: 2.5em; margin-bottom: 10px;">👑 CHIẾN THẮNG!</h2>
+            <div id="winner-message" style="color:white; font-size:1.4em; margin-bottom:25px;"></div>
+            <button class="btn-restart" onclick="resetGame()">Chơi Lại Ngay</button>
+        </div>
+    </div>
+
+    <div class="footer">Phiên bản 2.1 - AI Square Tables Enhanced</div>
+
+<script>
+    /* --- DANH SÁCH CHỦ ĐỀ (ĐÃ XOÁ ĐÊM TRĂNG & CẦU VỒNG) --- */
+    const THEMES = [
+        { id: 'classic', name: '1. Cổ điển (Classic)', colors: ['#2c3e50', '#4ca1af', '#5d4037', '#eeeed2', '#769656'] },
+        { id: 'wood', name: '2. Gỗ sồi (Oak Wood)', colors: ['#5c4033', '#966F33', '#3e2723', '#deb887', '#8b4513'] },
+        { id: 'forest', name: '3. Rừng rậm (Deep Forest)', colors: ['#134e5e', '#71b280', '#2e7d32', '#c8e6c9', '#388e3c'], particle: 'leaf' },
+        { id: 'ocean', name: '4. Đại dương (Ocean)', colors: ['#000428', '#004e92', '#0288d1', '#e1f5fe', '#0277bd'], particle: 'bubble' },
+        { id: 'desert', name: '5. Sa mạc (Desert)', colors: ['#b79891', '#94716b', '#5d4037', '#f3e5ab', '#d2b48c'] },
+        { id: 'tet', name: '6. Tết Nguyên Đán', colors: ['#990000', '#ffb300', '#b30000', '#fff5cc', '#cc0000'], particle: 'tet' },
+        { id: 'xmas', name: '7. Giáng Sinh (Xmas) 🎄', colors: ['#0f2027', '#203a43', '#c0392b', '#ffffff', '#1e8449'], particle: 'snow' },
+        { id: 'halloween', name: '8. Bí ngô (Halloween) 🎃', colors: ['#2B32B2', '#1488CC', '#e67e22', '#2c3e50', '#d35400'], particle: 'ember' },
+        { id: 'valentine', name: '9. Tình yêu (Valentine) ❤️', colors: ['#ff9a9e', '#fecfef', '#d81b60', '#fce4ec', '#f48fb1'], particle: 'heart' },
+        { id: 'hacker', name: '10. Hacker (Matrix) 💻', colors: ['#000000', '#111111', '#00ff00', '#ccffcc', '#004d00'], particle: 'matrix' },
+        { id: 'space', name: '11. Vũ trụ (Space) 🚀', colors: ['#0f0c29', '#302b63', '#4a148c', '#e0e0e0', '#6a1b9a'], particle: 'star' },
+        { id: 'cyber', name: '12. Cyberpunk 2077', colors: ['#0f0c29', '#ff00cc', '#333333', '#00ffcc', '#ff0099'] },
+        { id: 'neon', name: '13. Đèn Neon', colors: ['#111', '#222', '#fff', '#222', '#00ff00'] },
+        { id: 'lavender', name: '14. Hoa Oải hương', colors: ['#E6E6FA', '#9370DB', '#4B0082', '#F3E5F5', '#BA68C8'] },
+        { id: 'mint', name: '15. Bạc hà (Mint)', colors: ['#00b09b', '#96c93d', '#00796b', '#e0f2f1', '#4db6ac'], particle: 'sparkle-mint' },
+        { id: 'coffee', name: '16. Cà phê (Coffee)', colors: ['#3e2723', '#795548', '#4e342e', '#d7ccc8', '#8d6e63'] },
+        { id: 'grey', name: '17. Xám hiện đại', colors: ['#bdc3c7', '#2c3e50', '#95a5a6', '#fdfdfd', '#7f8c8d'] },
+        { id: 'coral', name: '18. San hô (Coral)', colors: ['#ff9966', '#ff5e62', '#bf360c', '#fff3e0', '#ff8a65'] },
+        { id: 'gold', name: '19. Hoàng gia (Royal)', colors: ['#333333', '#dd1818', '#ffd700', '#fff8e1', '#d4af37'], particle: 'sparkle-gold' },
+        { id: 'purple', name: '20. Tím mộng mơ', colors: ['#642b73', '#c6426e', '#4a148c', '#ede7f6', '#9c27b0'] },
+        { id: 'fire', name: '21. Lửa thiêng (Fire)', colors: ['#f12711', '#f5af19', '#8E2DE2', '#fff', '#ff4500'], particle: 'ember' },
+        { id: 'ice', name: '22. Băng giá (Ice)', colors: ['#2980B9', '#6DD5FA', '#FFFFFF', '#F0F8FF', '#87CEFA'], particle: 'snow' },
+        { id: 'dark', name: '23. Bóng đêm (Dark)', colors: ['#000000', '#434343', '#212121', '#757575', '#424242'] },
+        { id: 'blood', name: '24. Huyết nguyệt', colors: ['#870000', '#190a05', '#b71c1c', '#ffcdd2', '#c62828'] },
+        { id: 'sunset', name: '25. Hoàng hôn', colors: ['#ff5f6d', '#ffc371', '#bf360c', '#ffe0b2', '#ff7043'] },
+        { id: 'bee', name: '26. Ong vàng', colors: ['#CAC531', '#F3F9A7', '#000', '#fff', '#F7DC6F'] },
+        { id: 'bubblegum', name: '27. Kẹo cao su', colors: ['#ffc3a0', '#ffafbd', '#ff0099', '#fff0f5', '#ff69b4'] },
+        { id: 'slate', name: '28. Đá phiến (Slate)', colors: ['#485563', '#29323c', '#000', '#ece9e6', '#78909c'] },
+        { id: 'sky', name: '29. Bầu trời (Sky)', colors: ['#24C6DC', '#514A9D', '#1e88e5', '#e3f2fd', '#42a5f5'], particle: 'bubble' },
+        { id: 'ruby', name: '30. Hồng ngọc (Ruby)', colors: ['#9b111e', '#5a0a12', '#700c16', '#ffccd2', '#b31929'] },
+        { id: 'sapphire', name: '31. Lam ngọc (Sapphire)', colors: ['#0f52ba', '#082e66', '#0a3d8f', '#e6f0ff', '#1e60cc'] },
+        { id: 'emerald', name: '32. Lục bảo (Emerald)', colors: ['#50c878', '#1a5c32', '#2e8b57', '#e8f5e9', '#388e3c'] },
+        { id: 'amethyst', name: '33. Thạch anh tím', colors: ['#9966cc', '#4b0082', '#6a0dad', '#f3e5f5', '#8e44ad'] },
+        { id: 'diamond', name: '34. Kim cương', colors: ['#b9f2ff', '#e0ffff', '#00bfff', '#f0ffff', '#87ceeb'] },
+        { id: 'batman', name: '35. Hiệp sĩ bóng đêm', colors: ['#000000', '#2c3e50', '#f1c40f', '#95a5a6', '#212121'] },
+        { id: 'ironman', name: '36. Người Sắt', colors: ['#7a0000', '#d4af37', '#e6b800', '#fce4ec', '#b71c1c'] },
+        { id: 'joker', name: '37. Gã Hề (Joker)', colors: ['#4b0082', '#008000', '#800080', '#e0ffe0', '#5e2a84'] },
+        { id: 'leather', name: '38. Da thuộc (Leather)', colors: ['#8b4513', '#a0522d', '#5d4037', '#eecfa1', '#8b5a2b'] },
+        { id: 'blueprint', name: '39. Bản vẽ kỹ thuật', colors: ['#104e8b', '#000080', '#ffffff', '#1874cd', '#104e8b'] },
+        { id: 'concrete', name: '40. Bê tông (Urban)', colors: ['#808080', '#696969', '#2f4f4f', '#dcdcdc', '#a9a9a9'] },
+        { id: 'newspaper', name: '41. Báo cũ (Vintage)', colors: ['#d2b48c', '#deb887', '#3e2723', '#fff8dc', '#8b7355'] },
+        { id: 'carbon', name: '42. Sợi Carbon', colors: ['#1c1c1c', '#333333', '#000000', '#555555', '#222222'] },
+        { id: 'chocolate', name: '43. Socola đen', colors: ['#3b1e16', '#26120e', '#5d4037', '#d7ccc8', '#4e342e'] },
+        { id: 'lemon', name: '44. Chanh tươi', colors: ['#f6d365', '#fda085', '#ffeb3b', '#fffde7', '#fbc02d'] },
+        { id: 'strawberry', name: '45. Dâu tây', colors: ['#ff9a9e', '#fecfef', '#c62828', '#ffebee', '#ef5350'] },
+        { id: 'blueberry', name: '46. Việt quất', colors: ['#6a85b6', '#bac8e0', '#303f9f', '#e8eaf6', '#3f51b5'] },
+        { id: 'monochrome', name: '47. Đen Trắng (Mono)', colors: ['#fff', '#000', '#555', '#fff', '#999'] },
+        { id: 'autumn', name: '48. Mùa thu vàng', colors: ['#d35400', '#e67e22', '#8d6e63', '#fff3e0', '#ffab91'] }
+    ];
+
+    const boardEl = document.getElementById('board');
+    const statusEl = document.getElementById('status');
+    const themeSel = document.getElementById('themeSelect');
+    const modeSel = document.getElementById('gameModeSelect');
+    const overlay = document.getElementById('winner-overlay');
+    const thinkingOverlay = document.getElementById('thinking-overlay');
+    const particleBox = document.getElementById('particle-container');
+    
+    let board = [], turn = 'white', selectedSq = null, gameOver = false, gameMode = 'pvc';
+    const PIECES = { white: { k:'♔',q:'♕',r:'♖',b:'♗',n:'♘',p:'♙' }, black: { k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟' } };
+    
+    /* --- NÂNG CẤP AI: BẢNG GIÁ TRỊ VỊ TRÍ --- */
+    const PIECE_VALUES = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
+    
+    // Bảng đánh giá vị trí (AI sẽ ưu tiên chiếm trung tâm)
+    const pst_pawn = [
+        [0,  0,  0,  0,  0,  0,  0,  0], [50, 50, 50, 50, 50, 50, 50, 50],
+        [10, 10, 20, 30, 30, 20, 10, 10], [5,  5, 10, 25, 25, 10,  5,  5],
+        [0,  0,  0, 20, 20,  0,  0,  0], [5, -5,-10,  0,  0,-10, -5,  5],
+        [5, 10, 10,-20,-20, 10, 10,  5], [0,  0,  0,  0,  0,  0,  0,  0]
+    ];
+    const pst_knight = [
+        [-50,-40,-30,-30,-30,-30,-40,-50], [-40,-20,  0,  0,  0,  0,-20,-40],
+        [-30,  0, 10, 15, 15, 10,  0,-30], [-30,  5, 15, 20, 20, 15,  5,-30],
+        [-30,  0, 15, 20, 20, 15,  0,-30], [-30,  5, 10, 15, 15, 10,  5,-30],
+        [-40,-20,  0,  5,  5,  0,-20,-40], [-50,-40,-30,-30,-30,-30,-40,-50]
+    ];
+
+    function initThemes() {
+        THEMES.forEach(t => { const opt = document.createElement('option'); opt.value = t.id; opt.textContent = t.name; themeSel.appendChild(opt); });
+        themeSel.value = 'classic'; applyTheme();
+    }
+
+    function createParticle(type, styles, anim = 'floatUp', duration = '10s') {
+        const p = document.createElement('div'); p.className = 'particle';
+        Object.assign(p.style, styles); p.style.animation = `${anim} ${duration} linear infinite`;
+        p.style.animationDelay = -Math.random()*20 + 's'; particleBox.appendChild(p);
+    }
+
+    function applyTheme() {
+        const theme = THEMES.find(t => t.id === themeSel.value);
+        const r = document.documentElement.style;
+        r.setProperty('--bg-grad-1', theme.colors[0]); r.setProperty('--bg-grad-2', theme.colors[1]);
+        r.setProperty('--board-border', theme.colors[2]); r.setProperty('--sq-light', theme.colors[3]);
+        r.setProperty('--sq-dark', theme.colors[4]);
+        let hlColor = '#f1c40f'; 
+        if(theme.id === 'hacker') { hlColor = '#00ff00'; document.body.classList.add('hacker-mode'); } 
+        else { document.body.classList.remove('hacker-mode'); }
+        r.setProperty('--highlight', hlColor);
+        particleBox.innerHTML = '';
+        // ... (Giữ nguyên logic particle của bạn)
+        if (theme.particle === 'matrix') {
+            for(let i=0; i<60; i++) {
+                createParticle('matrix', { left: Math.random()*100+'%', top: -100+'px', fontSize: Math.random()*20+10+'px', color: '#0f0', fontFamily: 'monospace', textShadow: '0 0 5px #0f0' }, 'matrixFall', Math.random()*2+2+'s');
+                particleBox.lastChild.innerText = Math.random()>0.5?'1':'0';
+            }
+        } else if (theme.particle === 'snow') {
+            for(let i=0; i<80; i++) createParticle('snow', { left: Math.random()*100+'%', top: '-10vh', width: Math.random()*5+2+'px', height: Math.random()*5+2+'px', background: 'white', borderRadius: '50%' }, 'fallDown', Math.random()*5+5+'s');
+        }
+    }
+
+    /* --- ENGINE CỜ VUA --- */
+    function initGame() {
+        gameOver = false; turn = 'white'; selectedSq = null; 
+        overlay.style.display = 'none'; thinkingOverlay.style.display = 'none';
+        updateStatus();
+        board = Array(8).fill(null).map(() => Array(8).fill(null));
+        const setup = (r, c, p) => { ['r','n','b','q','k','b','n','r'].forEach((t, i) => board[r][i] = {type:t, color:c, symbol:p[t]}); };
+        setup(0, 'black', PIECES.black); setup(7, 'white', PIECES.white);
+        for(let i=0; i<8; i++) { board[1][i]={type:'p',color:'black',symbol:PIECES.black.p}; board[6][i]={type:'p',color:'white',symbol:PIECES.white.p}; }
+        renderBoard();
+    }
+
+    function changeGameMode() { gameMode = modeSel.value; resetGame(); }
+
+    function updateStatus() {
+        statusEl.textContent = `Lượt đi: ${turn==='white'?'TRẮNG':'ĐEN' + (gameMode==='pvc'?' (Máy)':'')}`;
+    }
+
+    function renderBoard() {
+        boardEl.innerHTML = '';
+        for (let r=0; r<8; r++) for (let c=0; c<8; c++) {
+            const sq = document.createElement('div');
+            sq.className = `square ${(r+c)%2===0?'bg-light':'bg-dark'}`;
+            if (selectedSq && selectedSq.r===r && selectedSq.c===c) sq.classList.add('selected');
+            if (board[r][c]) {
+                const p = document.createElement('span');
+                p.className = `piece ${board[r][c].color==='white'?'piece-white':'piece-black'}`;
+                p.textContent = board[r][c].symbol; sq.appendChild(p);
+            }
+            sq.onclick = () => handleClick(r, c); boardEl.appendChild(sq);
+        }
+    }
+
+    function handleClick(r, c) {
+        if (gameOver || (gameMode === 'pvc' && turn === 'black')) return;
+        const clicked = board[r][c];
+        if (!selectedSq) { if (clicked && clicked.color === turn) { selectedSq = {r, c}; renderBoard(); } return; }
+        if (selectedSq.r===r && selectedSq.c===c) { selectedSq = null; renderBoard(); return; }
+        if (clicked && clicked.color === turn) { selectedSq = {r, c}; renderBoard(); return; }
+        if (isValidMove(board[selectedSq.r][selectedSq.c], selectedSq.r, selectedSq.c, r, c, board)) {
+            executeMove(selectedSq.r, selectedSq.c, r, c);
+        }
+    }
+
+    function executeMove(r1, c1, r2, c2) {
+        const target = board[r2][c2];
+        if (target && target.type === 'k') { movePiece(r1, c1, r2, c2); endGame(turn); return; }
+        movePiece(r1, c1, r2, c2);
+        selectedSq = null; turn = turn==='white'?'black':'white';
+        updateStatus(); renderBoard();
+        if (!gameOver && gameMode === 'pvc' && turn === 'black') {
+            thinkingOverlay.style.display = 'flex';
+            setTimeout(() => { makeAIMove(); thinkingOverlay.style.display = 'none'; }, 250);
+        }
+    }
+
+    function movePiece(r1,c1,r2,c2) { board[r2][c2]=board[r1][c1]; board[r1][c1]=null; }
+    
+    function isValidMove(p,r1,c1,r2,c2, cb) {
+        const dr=r2-r1, dc=c2-c1, absDr=Math.abs(dr), absDc=Math.abs(dc), t=cb[r2][c2];
+        if (t && t.color === p.color) return false;
+        const clear = () => { let cr=r1+Math.sign(dr), cc=c1+Math.sign(dc); while(cr!==r2||cc!==c2){if(cb[cr][cc])return false;cr+=Math.sign(dr);cc+=Math.sign(dc);}return true;};
+        switch (p.type) {
+            case 'p': const dir=p.color==='white'?-1:1, start=p.color==='white'?6:1; 
+                return (c1===c2&&dr===dir&&!t) || (c1===c2&&r1===start&&dr===2*dir&&!t&&!cb[r1+dir][c1]) || (absDc===1&&dr===dir&&t);
+            case 'r': return (r1===r2||c1===c2)&&clear();
+            case 'b': return absDr===absDc&&clear();
+            case 'q': return (absDr===absDc||r1===r2||c1===c2)&&clear();
+            case 'n': return (absDr===2&&absDc===1)||(absDr===1&&absDc===2);
+            case 'k': return absDr<=1&&absDc<=1;
+        } return false;
+    }
+
+    /* --- NÂNG CẤP THUẬT TOÁN AI --- */
+    function makeAIMove() {
+        const moves = getAllMoves('black', board);
+        if (moves.length === 0) return;
+        
+        // Sắp xếp nước đi để Alpha-Beta Pruning hoạt động tốt hơn (Ưu tiên ăn quân)
+        moves.sort((a, b) => {
+            const capA = board[a.r2][a.c2] ? PIECE_VALUES[board[a.r2][a.c2].type] : 0;
+            const capB = board[b.r2][b.c2] ? PIECE_VALUES[board[b.r2][b.c2].type] : 0;
+            return capB - capA;
+        });
+
+        let bestMove = null;
+        let bestValue = -Infinity;
+        
+        // Độ sâu 3: AI nhìn trước 3 nước (Đen -> Trắng -> Đen)
+        for (let m of moves) {
+            const captured = board[m.r2][m.c2];
+            movePiece(m.r1, m.c1, m.r2, m.c2);
+            let boardValue = minimax(board, 3, -100000, 100000, false);
+            board[m.r1][m.c1] = board[m.r2][m.c2];
+            board[m.r2][m.c2] = captured;
+            
+            if (boardValue >= bestValue) {
+                bestValue = boardValue;
+                bestMove = m;
+            }
+        }
+        if (bestMove) executeMove(bestMove.r1, bestMove.c1, bestMove.r2, bestMove.c2);
+    }
+
+    function minimax(cb, depth, alpha, beta, isMax) {
+        if (depth === 0) return -evaluateBoard(cb);
+        const moves = getAllMoves(isMax ? 'black' : 'white', cb);
+        
+        if (isMax) {
+            let best = -Infinity;
+            for (let m of moves) {
+                const cap = cb[m.r2][m.c2];
+                cb[m.r2][m.c2] = cb[m.r1][m.c1]; cb[m.r1][m.c1] = null;
+                best = Math.max(best, minimax(cb, depth - 1, alpha, beta, !isMax));
+                cb[m.r1][m.c1] = cb[m.r2][m.c2]; cb[m.r2][m.c2] = cap;
+                alpha = Math.max(alpha, best);
+                if (beta <= alpha) return best;
+            }
+            return best;
+        } else {
+            let best = Infinity;
+            for (let m of moves) {
+                const cap = cb[m.r2][m.c2];
+                cb[m.r2][m.c2] = cb[m.r1][m.c1]; cb[m.r1][m.c1] = null;
+                best = Math.min(best, minimax(cb, depth - 1, alpha, beta, !isMax));
+                cb[m.r1][m.c1] = cb[m.r2][m.c2]; cb[m.r2][m.c2] = cap;
+                beta = Math.min(beta, best);
+                if (beta <= alpha) return best;
+            }
+            return best;
+        }
+    }
+
+    function evaluateBoard(cb) {
+        let total = 0;
+        for (let r=0; r<8; r++) {
+            for (let c=0; c<8; c++) {
+                const p = cb[r][c];
+                if (p) {
+                    let val = PIECE_VALUES[p.type];
+                    // Cộng điểm vị trí
+                    if (p.type === 'p') val += (p.color === 'white' ? pst_pawn[r][c] : pst_pawn[7-r][c]);
+                    if (p.type === 'n') val += pst_knight[r][c];
+                    
+                    total += (p.color === 'black' ? val : -val);
+                }
+            }
+        }
+        return total;
+    }
+
+    function getAllMoves(color, cb) {
+        const moves = [];
+        for (let r=0; r<8; r++) for (let c=0; c<8; c++) {
+            if (cb[r][c] && cb[r][c].color === color) {
+                for (let r2=0; r2<8; r2++) for (let c2=0; c2<8; c2++) {
+                    if (isValidMove(cb[r][c], r, c, r2, c2, cb)) moves.push({r1:r, c1:c, r2, c2});
+                }
+            }
+        } return moves;
+    }
+
+    function endGame(winner) {
+        gameOver = true; renderBoard();
+        document.getElementById('winner-message').innerHTML = `Bên <b>${winner==='white'?'TRẮNG':'ĐEN'}</b> đã chiến thắng!`;
+        overlay.style.display = 'flex';
+    }
+
+    function resetGame() { initGame(); }
+    initThemes(); initGame();
+</script>
+</body>
+</html>
